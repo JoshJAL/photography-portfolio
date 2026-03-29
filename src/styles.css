@@ -1,9 +1,14 @@
-@import url("https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,700&family=Manrope:wght@400;500;600;700;800&display=swap");
+@import url("https://fonts.googleapis.com/css2?family=Lexend:wght@400;500;600;700;800&family=Roboto:wght@400;500;600;700&display=swap");
 @import "tailwindcss";
 @plugin "@tailwindcss/typography";
 
 @theme inline {
-  --font-sans: "Manrope", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Lexend", ui-sans-serif, system-ui, sans-serif;
+  --color-dark-purple: #160f29;
+  --color-caribbean-current: #246a73;
+  --color-dark-cyan: #368f8b;
+  --color-champagne: #f3dfc1;
+  --color-desert-sand: #ddbea8;
   --color-davys-gray: #50514f;
   --color-bittersweet: #f25f5c;
   --color-naples-yellow: #ffe066;
@@ -29,6 +34,7 @@
 *::before,
 *::after {
   box-sizing: border-box;
+  scroll-behavior: smooth;
 }
 
 html,
@@ -80,35 +86,11 @@ body::after {
   mask-image: radial-gradient(circle at 50% 30%, black, transparent 78%);
 }
 
-/* ── Light mode overrides ── */
-
-:root[data-theme="light"] {
-  body {
-    color: var(--color-davys-gray);
-    background-color: #f0efed;
-    background:
-      radial-gradient(1100px 620px at -8% -10%, rgba(112, 193, 179, 0.22), transparent 58%),
-      radial-gradient(1050px 620px at 112% -12%, rgba(36, 123, 160, 0.16), transparent 62%),
-      radial-gradient(720px 380px at 50% 115%, rgba(242, 95, 92, 0.08), transparent 68%),
-      #f0efed;
-  }
-}
-
-@media (prefers-color-scheme: light) {
-  :root:not([data-theme="dark"]) {
-    body {
-      color: var(--color-davys-gray);
-      background-color: #f0efed;
-      background:
-        radial-gradient(1100px 620px at -8% -10%, rgba(112, 193, 179, 0.22), transparent 58%),
-        radial-gradient(1050px 620px at 112% -12%, rgba(36, 123, 160, 0.16), transparent 62%),
-        radial-gradient(720px 380px at 50% 115%, rgba(242, 95, 92, 0.08), transparent 68%),
-        #f0efed;
-    }
-  }
-}
-
 /* ── Typography ── */
+
+h1, h2, h3, h4 {
+  font-family: "Roboto", ui-sans-serif, system-ui, sans-serif;
+}
 
 a {
   color: var(--color-verdigris);
@@ -141,7 +123,7 @@ pre code {
 }
 
 .display-title {
-  font-family: "Fraunces", Georgia, serif;
+  font-family: "Roboto", ui-sans-serif, system-ui, sans-serif;
 }
 
 /* ── Layout ── */
@@ -208,14 +190,6 @@ pre code {
     inset 0 -1px 0 rgba(0, 0, 0, 0.06);
 }
 
-.glass-card:hover {
-  transform: translateY(-2px);
-  box-shadow:
-    0 12px 40px -8px rgba(0, 0, 0, 0.22),
-    inset 0 1px 0 rgba(255, 255, 255, 0.3),
-    inset 0 -1px 0 rgba(0, 0, 0, 0.08);
-}
-
 /* ── Kicker ── */
 
 .kicker {
@@ -265,7 +239,7 @@ pre code {
   }
 }
 
-/* ── Gradient underline ── */
+/* ── Gradient underlines ── */
 
 .gradient-underline {
   background-image: linear-gradient(90deg, var(--color-naples-yellow), var(--color-bittersweet));
@@ -276,6 +250,18 @@ pre code {
 }
 
 .gradient-underline:hover {
+  background-size: 100% 2px;
+}
+
+.gradient-underline-dark {
+  background-image: linear-gradient(90deg, var(--color-dark-purple), var(--color-dark-purple));
+  background-size: 0% 2px;
+  background-repeat: no-repeat;
+  background-position: left bottom;
+  transition: all 300ms ease;
+}
+
+.gradient-underline-dark:hover {
   background-size: 100% 2px;
 }
 
