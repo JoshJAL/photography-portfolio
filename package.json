@@ -6,8 +6,8 @@
     "#/*": "./src/*"
   },
   "scripts": {
-    "dev": "vite dev --port 3000",
-    "build": "vite build",
+    "dev": "node scripts/generate-manifest.mjs && vite dev --port 3000",
+    "build": "node scripts/generate-manifest.mjs && vite build",
     "preview": "vite preview",
     "test": "vitest run"
   },
