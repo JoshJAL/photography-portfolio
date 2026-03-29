@@ -19,11 +19,28 @@ export const Route = createRootRoute({
       {
         title: "Joshua Levine — Photography",
       },
+      {
+        property: "og:image",
+        content: "/opengraph-image.jpeg",
+      },
+      {
+        property: "og:title",
+        content: "Joshua Levine — Photography",
+      },
     ],
     links: [
       {
         rel: "stylesheet",
         href: appCss,
+      },
+      {
+        rel: "icon",
+        href: "/icon.jpeg",
+        type: "image/jpeg",
+      },
+      {
+        rel: "apple-touch-icon",
+        href: "/apple-icon.jpeg",
       },
     ],
   }),
