@@ -14,6 +14,7 @@ export function MonthRow({ year, entry, isLatest }: MonthRowProps) {
 		<Link
 			to="/archive/$year/$month"
 			params={{ year: String(year), month: entry.month }}
+			search={{ photo: undefined }}
 			className="glass-card glass-edge flex items-center gap-4 rounded-2xl p-4 no-underline"
 		>
 			<span
