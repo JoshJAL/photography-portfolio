@@ -10,7 +10,7 @@ type ContactFormData = {
 }
 
 export const sendContactEmail = createServerFn({ method: 'POST' })
-	.validator((data: unknown): ContactFormData => {
+	.inputValidator((data: unknown): ContactFormData => {
 		const d = data as Record<string, unknown>
 		const name = String(d.name ?? '').trim()
 		const email = String(d.email ?? '').trim()
