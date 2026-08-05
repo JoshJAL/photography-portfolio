@@ -1,164 +1,318 @@
-# photography-portfolio
+# Photography Portfolio
+
+## Framework and Package-Manager Guardrails
+
+This repository uses TanStack Start with current TanStack packages and a Nitro
+nightly. Framework APIs, generated types, and conventions can change faster than
+model training data. Before changing router, route, server-function, Vite, or
+Nitro behavior, inspect the installed package source and types in `node_modules/`
+and check the current official TanStack documentation. Follow deprecation notices
+and the versions recorded in `pnpm-lock.yaml`.
+
+Use pnpm exclusively. Run project commands with `pnpm`, add dependencies with
+`pnpm add`, and commit `pnpm-lock.yaml` whenever dependency resolution changes.
+Do not introduce npm, Yarn, or Bun lockfiles. Keep native dependency build
+permissions and supply-chain policy in `pnpm-workspace.yaml`; do not restore a
+`package.json#pnpm.onlyBuiltDependencies` block.
 
 ## Implementation Plan
 
-### Current state
+### Bootstrap audit: current state
 
-- The application is a TanStack Start/React 19 photography portfolio. Photo data is fully filesystem-backed; there is no photo database, photo API, authentication layer, or client data store.
-- Committed originals live in `public/photos/{year}/{month}/`. The repository currently contains 89 originals in January (28), February (30), and March (31) 2025.
-- `scripts/generate-manifest.mjs` discovers those originals, generates ignored 400px WebP thumbnails with Sharp, and writes the ignored `src/data/photos-manifest.json`. `dev` and `build` run the generator before Vite.
-- The home page automatically features the first (newest) manifest month. The archive provides year selection, month summaries, thumbnail grids, and a full-image lightbox.
-- A contact form calls one TanStack Start server function backed by Resend. It is separate from the static photo pipeline.
-- The next archive milestone is to import the curated 2025–2026 JPEG exports without changing the 89 existing originals, regenerate the derived assets, and add an integration test for the complete manifest.
+The March 2026 application is a TanStack Start photography archive. Original
+photos are committed under `public/photos/{year}/{month}/`. A build-time Node
+script uses Sharp to create ignored WebP thumbnails and an ignored JSON manifest.
+The home, archive, month gallery, about, and contact routes import that manifest
+directly. The only runtime server behavior is a validated Resend contact function.
 
-### Architectural decisions
+At the start of the August 2026 redesign:
 
-1. **Keep photo content static and build-time generated.** Committed originals provide stable public URLs and work with Vite/Nitro static asset handling. A generated JSON manifest is sufficient for archive metadata and avoids runtime storage or queries.
-2. **Treat originals as source-of-truth and derived files as disposable.** Only original files under `public/photos/{year}/{month}/` are tracked. `thumbs/` and `src/data/photos-manifest.json` remain ignored and are recreated locally or during `dev`/`build`.
-3. **Use chronological directory names as the content model.** Numeric year folders and lowercase English month folders map directly to `/photos/{year}/{month}/{filename}` and `/archive/{year}/{month}`. Empty months are omitted.
-4. **Preserve the manifest schema.** Routes and components share the types in `src/types/photos.ts` and import the generated JSON directly. Archive expansion should require no route, prop, API, or schema changes.
-5. **Optimize only newly imported public media.** Existing January–March 2025 edits are immutable. New JPEGs are auto-oriented, bounded to 3200px, converted to sRGB progressive JPEG at quality 85 with MozJPEG, stripped of private metadata, validated, and atomically moved into place.
-6. **Test the generator through its real filesystem output.** The manifest integration test runs the generator first, then checks exact chronology, counts, paths, dimensions, uniqueness, and derived-file existence.
+- Production builds and strict TypeScript checks pass.
+- `pnpm test` fails because no tests exist.
+- Lint, format, typecheck, and aggregate check scripts/configuration are missing.
+- The UI still uses the older gray March backdrop and mixed formatting/imports.
+- Each gallery tile can mount its own React Three Fiber canvas through
+  `TiltImage`, creating unnecessary WebGL work and cached-texture mutation.
+- The lightbox is a custom `role="dialog"` overlay with callback-dependent global
+  keyboard subscriptions rather than a native modal dialog.
+- Contact links contain placeholders, server validation is minimally bounded,
+  and no environment template exists.
+- React Doctor reports ten warnings and a score of 56/100.
+- `AGENTS.md`, `CLAUDE.md`, and `GEMINI.md` previously disagreed and described
+  modules that do not exist.
+- `pnpm-workspace.yaml` is intentionally present and must retain the existing
+  native-build allowances while gaining release-age and trust policy.
+
+### Target architecture and rationale
+
+Keep the photo archive fully filesystem-backed and preserve every public route,
+route param, search param, manifest shape, photo asset, and contact result shape.
+Port the visual language from the adjacent `new-portfolio` repository without
+introducing a runtime cross-repository package:
+
+- A single fixed ambient background owns deterministic, instanced Three.js bokeh.
+  A CSS/blob floor renders first, WebGL is idle-deferred, reduced-motion users
+  never mount WebGL, mobile uses fewer instances, device pixel ratio is capped,
+  and rendering pauses while the document is hidden.
+- The root route owns persistent chrome and the only semantic `<main id="top">`.
+  Route components return articles and sections inside the persistent page shell.
+- TanStack Router selects the `rack-focus` view-transition type only for pathname
+  changes. Search/hash-only updates skip the transition, and header, footer, and
+  background remain outside the transitioning content.
+- Feature folders group archive, gallery, header, footer, background, and shared
+  UI. Cross-directory imports use `@/`; files within a feature use relative
+  imports.
+- One CSS `TiltCard` primitive provides optional tilt/glare. Gallery tiles are
+  native buttons containing dimensioned images, so keyboard semantics and image
+  layout remain correct without per-photo WebGL.
+- The lightbox uses `<dialog>.showModal()` for native modality and focus handling,
+  with dialog keyboard/cancel/backdrop events, index clamping, wraparound,
+  adjacent-image preloading, and reliable body-scroll restoration.
+- Shared glass primitives expose narrow, explicit variant unions. `SITE_CONFIG`
+  is the only source of public email and social URLs.
+- Vitest, Testing Library, jsdom, ESLint, Prettier, and React Doctor form one
+  repeatable quality pipeline. Doctor CI remains advisory initially.
 
 ### Dependency graph
 
 ```text
-Canon/Nikon JPEG exports (outside repository)
-  -> optimized originals in public/photos/{year}/{month}/
+public/photos/{year}/{month} originals
     -> scripts/generate-manifest.mjs + sharp
-      -> public/photos/{year}/{month}/thumbs/*.webp (ignored)
-      -> src/data/photos-manifest.json (ignored)
-        -> home route -> FeaturedStrip -> TiltCard
-        -> archive index -> YearTabs + MonthRow -> TiltCard
-        -> month route -> PhotoGrid -> TiltImage -> React Three Fiber/Three
-                       -> Lightbox
+    -> public/photos/**/thumbs/*.webp (generated, ignored)
+    -> src/data/photos-manifest.json (generated, ignored)
+    -> src/types/photos.ts contracts
+    -> home/archive/month routes
+    -> archive and gallery components
 
-vite.config.ts
-  -> Nitro + TanStack Start + TanStack Router generation
-  -> src/routeTree.gen.ts -> src/router.tsx
-  -> Tailwind CSS -> src/styles.css -> root route
+src/router.tsx
+    -> src/utils/navigationTransitions.ts
+    -> src/routeTree.gen.ts (generated)
+    -> src/routes/__root.tsx
+    -> ambient background + fixed header + route outlet + footer + devtools
 
-src/routes/__root.tsx
-  -> Header + route content + Footer + TanStack devtools
+current pathname
+    -> src/utils/background/routeTint.ts
+    -> AmbientBackground
+    -> idle-loaded BokehCanvas
+    -> deterministic BokehField instances
 
-src/routes/contact.tsx
-  -> src/server/send-contact-email.ts -> Resend API
+contact route form
+    -> src/server/send-contact-email.ts input validator
+    -> Resend API
+    -> existing { success: true } result or user-facing error
+
+Vitest setup
+    -> utility and component tests
+    -> format + lint + typecheck + test + build aggregate check
 ```
 
-### Module responsibilities
-
-- `scripts/generate-manifest.mjs` — scans valid year/month directories, creates/removes WebP thumbnails as needed, records original dimensions, sorts years and months newest-first, and writes the photo manifest.
-- `src/types/photos.ts` — shared `Photo`, `MonthEntry`, `YearEntry`, and `PhotoManifest` shape used by manifest consumers.
-- `src/data/photos-manifest.json` — generated and ignored build input; it must exist before TypeScript/Vite resolve route imports.
-- `src/router.tsx` — constructs the TanStack Router from the generated route tree and configures scroll restoration/preloading.
-- `src/routeTree.gen.ts` — TanStack Router-generated route registration and type augmentation; never edit manually.
-- `src/routes/__root.tsx` — document metadata, global stylesheet, shared Header/Footer shell, scripts, and devtools.
-- `src/routes/index.tsx` — home hero and the newest manifest month's featured strip.
-- `src/routes/about.tsx` — static portfolio description.
-- `src/routes/contact.tsx` — contact details, controlled submission status, and invocation of the email server function.
-- `src/routes/archive/index.tsx` — archive year state and month-row list for the selected year.
-- `src/routes/archive/$year.$month.tsx` — resolves route params against the manifest, renders the gallery/not-found state, and owns lightbox selection.
-- `src/server/send-contact-email.ts` — validates contact input and sends it through Resend using environment configuration.
-- `src/components/Header.tsx` — sticky global navigation.
-- `src/components/Footer.tsx` — site, email, and social links.
-- `src/components/FeaturedStrip.tsx` — first five photos from the latest collection, linking to a preselected lightbox image.
-- `src/components/YearTabs.tsx` — presentational year selector.
-- `src/components/MonthRow.tsx` — month label/count and four-thumbnail archive preview.
-- `src/components/PhotoGrid.tsx` — responsive gallery grid delegating interaction to `TiltImage`.
-- `src/components/Lightbox.tsx` — full-resolution modal, wraparound navigation, keyboard controls, body-scroll lock, and adjacent-image preloading.
-- `src/components/TiltCard.tsx` — reusable pointer-driven CSS 3D tilt/glare wrapper with reduced-motion handling.
-- `src/components/TiltImage.tsx` — accessible thumbnail interaction that mounts a React Three Fiber texture plane on hover.
-- `src/styles.css` — Tailwind v4 entry point, design tokens, glass utilities, layout, navigation, lightbox, and animation styles.
-- `vite.config.ts` — Vite plugin composition for devtools, Nitro, aliases, Tailwind, TanStack Start, and React.
-- `tsconfig.json` — strict bundler-mode TypeScript settings and `#/*`/`@/*` source aliases.
-- `package.json` / `pnpm-lock.yaml` — scripts and pinned dependency graph.
-- `public/` — directly served site icons/metadata plus tracked photo originals and ignored derived thumbnails.
-- `docs/superpowers/` — historical design specification and original implementation checklist; useful context, but parts no longer match the current UI.
-- `README.md`, `CLAUDE.md`, and `GEMINI.md` — repository guidance inherited from earlier scaffolding; some command and architecture details are stale.
-
-### Archive population work
-
-1. Inventory case-insensitive `.jpg`/`.jpeg` files beneath external `Month YYYY` directories, including nested June 2026 `CoL`; reject all other formats.
-2. Verify expected source/unique counts, decoded-pixel duplicate handling, destination collisions, and the hashes of all 89 existing originals before writing.
-3. Optimize the 628 new images to temporary sibling files with Sharp, validate JPEG format/dimensions/sRGB/metadata removal, and atomically rename them without modifying external sources or overwriting existing portfolio files.
-4. Regenerate all derived thumbnails and the manifest, then assert the expected two years, 16 non-empty months, and 717 photos.
-5. Add `scripts/generate-manifest.test.ts`, run `pnpm test`, `pnpm exec tsc --noEmit`, and `pnpm build`, then inspect the archive, latest collection, merged months, lightbox, and network-loaded media in the shared browser preview.
-
-### Gotchas and tooling debt
-
-- `public/photos/**/thumbs/` and `src/data/photos-manifest.json` are intentionally ignored. A clean checkout needs `node scripts/generate-manifest.mjs` before standalone type checking; `dev` and `build` already do this.
-- Existing thumbnails are reused solely by filename. The generator does not compare source mtimes/content, so a replaced original can leave a stale thumbnail unless that thumbnail is removed first.
-- Thumbnail names are based on filename stems. Two originals in one month with different extensions but the same stem would collide.
-- The generator accepts PNG/WebP in the public archive even though the current import policy accepts only JPEG exports.
-- The existing 89 originals include both `.jpg` and `.jpeg`; do not normalize or recompress them. Four February portfolio edits intentionally differ from current external Canon copies.
-- The Canon/Nikon export trees can overlap. November 2025 `_NZF2104.jpg` is one decoded-pixel duplicate and the Nikon copy is authoritative.
-- Source metadata may encode orientation and location. New imports must apply orientation before resize and must not carry EXIF, IPTC, or XMP into public files.
-- There are no `lint` or `type-check` package scripts and no lint/Prettier configuration. Use `pnpm exec tsc --noEmit`; formatting conventions are not consistently applied in existing files.
-- `pnpm test` currently has no committed test files until the manifest integration test is added.
-- Several dependencies use `latest` or a nightly Nitro alias, which reduces reproducibility when the lockfile is refreshed.
-- Devtools are rendered unconditionally by the root route. The contact form also retains placeholder links, a Resend sandbox sender, and environment-dependent delivery.
-- `README.md`, `CLAUDE.md`, `GEMINI.md`, the web-app manifest, and historical design docs contain scaffold-era or stale claims (including removed components and commands).
-- `pnpm-workspace.yaml` is an untracked user-owned file. Do not stage, modify, or delete it.
-- The photo archive and build output are large; expect manifest generation and production builds to consume substantial disk and time.
-
-## Project Overview
-
-A photography portfolio web application that organizes and displays photos in a monthly archive. The gallery prioritizes image presentation and provides chronological browsing, thumbnail grids, and a keyboard-accessible lightbox.
-
-## Build & Test
-
-- Install: `pnpm install`
-- Generate manifest/thumbnails: `node scripts/generate-manifest.mjs`
-- Development server: `pnpm dev`
-- Tests: `pnpm test`
-- Type check: `pnpm exec tsc --noEmit`
-- Production build: `pnpm build`
-- Preview production build: `pnpm preview`
-- Lint: no lint command is currently configured
-
-## Code Standards
-
-- **Languages**: TypeScript and JavaScript (ES modules)
-- **Framework**: TanStack Start with React 19
-- **Package manager**: pnpm
-- **Formatting target**: tabs and single quotes for hand-authored TypeScript/JavaScript; preserve surrounding style in existing mixed-format files
-- **Exports**: named exports preferred, except established default exports such as Header/Footer and Vite config
-- **Generated files**: never hand-edit `src/routeTree.gen.ts`, thumbnails, or the photo manifest
-
-## Testing Requirements
-
-- Run `pnpm test` before handoff.
-- Run `pnpm exec tsc --noEmit` for strict type checking.
-- Run `pnpm build` to exercise manifest generation and the production bundle.
-- For archive/media changes, verify expected file counts, image properties, preservation hashes, and representative browser behavior.
-
-## Architecture
+### Module map
 
 ```text
-project-root/
-├── public/
-│   ├── photos/{year}/{month}/        # tracked originals
-│   │   └── thumbs/                   # generated WebP thumbnails (ignored)
-│   └── icons + web manifest + robots.txt
-├── scripts/
-│   └── generate-manifest.mjs         # photo discovery, thumbnailing, manifest output
-├── src/
-│   ├── components/                   # archive UI, lightbox, navigation, tilt effects
-│   ├── data/photos-manifest.json     # generated archive data (ignored)
-│   ├── routes/                       # home, archive, month, about, and contact routes
-│   ├── server/send-contact-email.ts  # Resend-backed server function
-│   ├── types/photos.ts               # manifest schema
-│   ├── routeTree.gen.ts              # generated route graph
-│   ├── router.tsx                    # router construction
-│   └── styles.css                    # Tailwind entry and global design system
-├── docs/superpowers/                 # historical design/implementation documentation
-├── package.json
-├── pnpm-lock.yaml
-├── tsconfig.json
-└── vite.config.ts
+.github/workflows/react-doctor.yml      Advisory React Doctor CI with full Git history.
+.env.example                            Resend key, destination, and optional verified sender.
+.prettierignore                         Generated data/assets and build/test output exclusions.
+.prettierrc.json                        Canonical formatting and Tailwind class sorting.
+eslint.config.mjs                       Flat TypeScript/React Hooks/Refresh lint configuration.
+pnpm-workspace.yaml                     pnpm native-build and supply-chain policy.
+vitest.config.ts                        jsdom test discovery and setup.
+vite.config.ts                          TanStack Start, Nitro, Tailwind, React, and @ alias setup.
+scripts/generate-manifest.mjs           Scans originals, maintains thumbs, writes sorted manifest.
+public/photos/                           Committed original photographs; generated thumbs below it.
+src/data/photos-manifest.json           Generated archive data; imported statically by routes.
+src/types/photos.ts                     Photo, month, year, and manifest domain contracts.
+src/router.tsx                          Router construction, preloading, scroll, view transitions.
+src/routeTree.gen.ts                    TanStack-generated route graph; never edit directly.
+src/routes/__root.tsx                   Metadata, document, ambient background, chrome, sole main.
+src/routes/index.tsx                    Hero, archive/about CTAs, latest-photo strip.
+src/routes/archive/index.tsx            Year selection and month archive list.
+src/routes/archive/$year.$month.tsx     Validated search, month lookup, grid, dialog lightbox.
+src/routes/about.tsx                    Photography-specific about content.
+src/routes/contact.tsx                  Connection links, validated contact form, result states.
+src/server/send-contact-email.ts        Normalization/bounds validation and Resend server function.
+src/components/archive/MonthRow.tsx     Tilted month panel with count and image previews.
+src/components/archive/YearTabs.tsx     Accessible glass year controls.
+src/components/background/              Ambient fallback, canvas host, deterministic bokeh field.
+src/components/footer/Footer.tsx         Persistent dark-glass footer and canonical public links.
+src/components/gallery/FeaturedStrip.tsx Latest-photo links that preserve deep-link search state.
+src/components/gallery/Lightbox.tsx      Native dialog photo viewer and keyboard navigation.
+src/components/gallery/PhotoGrid.tsx     Responsive collection of photo tiles.
+src/components/gallery/PhotoTile.tsx     Native button, dimensioned thumbnail, CSS tilt/glare.
+src/components/header/Header.tsx         Fixed glass-pill desktop/mobile navigation shell.
+src/components/header/MobileMenu.tsx     Portalled Headless UI navigation menu.
+src/components/ui/GlassButton.tsx        Native button wrapper with one variant union.
+src/components/ui/GlassButtonLink.tsx    Typed TanStack link rendered as a glass button.
+src/components/ui/GlassPanel.tsx         Shared glass surface with explicit tint variants.
+src/components/ui/SectionHeading.tsx     Display heading, eyebrow, anchor, warm accent rule.
+src/components/ui/TiltCard.tsx           Reduced-motion-safe pointer tilt and glare primitive.
+src/utils/background/routeTint.ts        Exact/descendant route-to-palette tint selection.
+src/utils/navigationTransitions.ts       Rack-focus constant and path-change selector.
+src/utils/siteConfig.ts                  Canonical email, social, and main-portfolio URLs.
+src/test/setup.ts                        Dialog, media-query, animation, and DOM test shims.
+src/styles.css                           Fonts, palette, layout, glass, focus, dialog, transitions.
 ```
 
-## Additional Notes
+### Implementation sequence
 
-- Add public originals only under numeric year/lowercase month directories, then regenerate derived data.
-- Set `RESEND_API_KEY` and `CONTACT_EMAIL` for contact delivery; replace the sandbox sender with a verified domain before production use.
+1. Establish this file as the canonical instruction source; reduce `CLAUDE.md`
+   and `GEMINI.md` to supported imports and commit only those documentation files.
+2. Add the quality toolchain, dependencies, workspace policy, environment sample,
+   ignore policy, and accurate README.
+3. Port the shared font, palette, glass, fixed-canvas, deterministic bokeh, route
+   tint, and rack-focus foundations.
+4. Reorganize shared and feature UI, remove `TiltImage`, and implement accessible
+   header, footer, photo tiles, and native-dialog lightbox.
+5. Restyle all existing routes while preserving URLs and data contracts; clamp
+   invalid photo query indices before opening the dialog.
+6. Add unit/component coverage for route tinting, transition selection, tilt
+   lifecycle, photo tiles, lightbox behavior, validation, buttons, and mobile nav.
+7. Run formatting, lint, strict typecheck, tests, production build, aggregate
+   check, full React Doctor, and manual desktop/mobile browser acceptance checks.
+
+### Gotchas, edge cases, and technical debt
+
+- TanStack file routes generate `src/routeTree.gen.ts`; route filenames and
+  exported `Route` definitions are the source of truth.
+- The month URL is `/archive/$year/$month`, even though the filename is
+  `$year.$month.tsx`. Preserve `?photo=<index>` deep links and typed `search`
+  objects on links.
+- Search values are untrusted. Accept finite integer indices only and clamp them
+  against the selected month before rendering a photo.
+- Empty or malformed photo directories must still produce `{ "years": [] }`.
+  Unknown month folder names sort behind recognized months and use their raw name
+  as the display label.
+- Thumbnail freshness is based on existence, not original modification time. If
+  an original changes without changing its name, remove/regenerate its thumbnail.
+- `src/data/photos-manifest.json`, thumbnails, and `src/routeTree.gen.ts` are
+  generated. Never hand-edit them.
+- Three.js must remain browser-only. Do not access `window`, `document`, canvas,
+  or WebGL during SSR. Dispose textures and cancel scheduled browser work.
+- `requestIdleCallback` is not universal. Keep the timeout fallback and the
+  two-second maximum deferral.
+- WebGL context availability is not guaranteed; the CSS/static fallback must
+  remain visually complete beneath the canvas.
+- Native dialogs throw if `showModal()` is called while already open. Guard open
+  state and always restore any body style changed by the component.
+- `document.startViewTransition` is progressive enhancement. Unsupported browsers
+  must navigate normally; reduced-motion animation durations are zero.
+- Never invoke Resend from automated tests. Validate contact input independently
+  from the network handler and mock the server function at the route boundary.
+- The TanStack development panels belong in development only and must not create
+  hydration or production-bundle errors.
+- Historical Markdown under `docs/superpowers/` remains tracked. Future planning
+  Markdown under `docs/` is ignored by filename policy.
+
+## Commands
+
+```bash
+pnpm install
+pnpm dev
+pnpm format
+pnpm format:check
+pnpm lint
+pnpm typecheck
+pnpm test
+pnpm build
+pnpm check
+pnpm dlx react-doctor@latest --verbose --scope changed
+pnpm dlx react-doctor@latest --verbose --scope full
+```
+
+Run `pnpm check` before handing off an implementation sweep. After React changes,
+also run React Doctor with changed scope; use full scope for final verification.
+Documentation-only instruction changes require a careful rendered-Markdown review
+and `git diff`, but not the application test suite.
+
+## Code Style
+
+### Formatting
+
+- Follow `.prettierrc.json`: 2 spaces, semicolons, single quotes (including JSX),
+  no trailing commas, arrow-function parentheses, bracket spacing, 120-character
+  code width, 80-character Markdown/MDX width, and `endOfLine: "auto"`.
+- Let `prettier-plugin-tailwindcss` sort Tailwind classes using `src/styles.css`.
+- Do not manually preserve formatting that disagrees with Prettier.
+
+### Naming, files, and exports
+
+- React components and component files use PascalCase.
+- Hooks begin with `use`; utilities and utility filenames use lower camel case.
+- Configuration-like constants use `UPPER_SNAKE_CASE`.
+- Default-export each primary React component. Keep TanStack file-route `Route`
+  exports, utilities, types, server functions, and configuration constants named.
+- Keep props interfaces beside their component unless multiple modules share them.
+- Put reusable UI in `components/ui/`; place domain UI in its feature directory.
+  Avoid broad `helpers`, `misc`, or `common` folders.
+
+### Import ordering
+
+Use these groups, separated by exactly one blank line:
+
+1. Side-effect imports.
+2. Capitalized default/namespace imports.
+3. Lowercase default/namespace imports.
+4. Capitalized named value imports.
+5. Lowercase named value imports.
+6. Type-only imports.
+
+Within that structure, remove unused imports and sort declarations/specifiers as
+TypeScript's organize-imports action would. Use `@/` for cross-directory imports
+and relative imports within the same feature folder. Do not use or restore `#/*`.
+
+### TypeScript, React, and TanStack
+
+- Keep TypeScript strict. Avoid `any`; narrow `unknown` with guards.
+- Add explicit return types to exported async functions and shared utilities when
+  inference does not make the contract obvious.
+- Keep file routes thin: validate inputs, load/select data, compose feature UI,
+  and define head metadata where appropriate.
+- Use `createFileRoute` with a named `Route` export. Do not edit generated route
+  registrations.
+- Preserve typed TanStack links. Forward `to`, `params`, and `search` rather than
+  degrading them to strings or generic anchor props.
+- Validate and normalize search params in `validateSearch`; assume URL values are
+  hostile or malformed.
+- Use TanStack server functions for server mutations. Validate, normalize, and
+  bound every input before a network or email side effect. Return only the stable
+  result shape the client needs.
+- Keep the root semantic structure valid: one `<main id="top">`; child routes use
+  `<article>` and `<section>`.
+- Prefer effects only for synchronization with external systems. Clean up event
+  listeners, timers, animation frames, temporary styles, textures, and scroll
+  locks.
+- Honor reduced motion for visual effects and transitions.
+
+### Tailwind and accessibility
+
+- Use Tailwind CSS v4 and tokens/utilities defined in `src/styles.css`.
+- Prefer existing `GlassPanel`, `SectionHeading`, `GlassButton`,
+  `GlassButtonLink`, and `TiltCard` primitives before adding new variants.
+- Use canonical Tailwind utilities instead of equivalent arbitrary values.
+- Keep controls native when possible. Every interactive control needs visible
+  keyboard focus, an accessible name, and keyboard behavior matching its element.
+- Dimension images to prevent layout shift. Use empty `alt` only for intentionally
+  decorative preview images.
+- Keep comments for non-obvious framework behavior, data contracts, performance
+  reasons, and edge cases; do not narrate straightforward code.
+
+## Generated Assets and Photo Workflow
+
+Never manually edit:
+
+- `src/routeTree.gen.ts`
+- `src/data/photos-manifest.json`
+- `public/photos/**/thumbs/*`
+
+Add originals to lowercase `public/photos/{year}/{month}/` folders, then run
+`pnpm dev` or `pnpm build` to regenerate the ignored derived files. Commit original
+photos only when the user explicitly includes them in scope.
+
+## Verification and Documentation Policy
+
+- Run focused tests while implementing, then the full `pnpm check` pipeline.
+- React work also requires React Doctor; resolve findings instead of suppressing
+  them unless the user explicitly approves a documented exception.
+- Browser-check all affected routes at desktop and phone widths, including focus,
+  reduced motion, dialog behavior, view transitions, WebGL fallback, and console.
+- Do not track new planning Markdown under `docs/`. Existing historical planning
+  documents remain tracked and must not be removed merely because of this policy.
