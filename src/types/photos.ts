@@ -1,23 +1,23 @@
 export type Photo = {
-	filename: string
-	src: string
-	thumb: string
-	width: number
-	height: number
-}
+  filename: string;
+  src: string;
+  thumb: string;
+  width: number;
+  height: number;
+};
 
 export type MonthEntry = {
-	month: string
-	label: string
-	count: number
-	photos: Photo[]
-}
+  month: string;
+  label: string;
+  count: number;
+  photos: Photo[];
+};
 
 export type YearEntry = {
-	year: number
-	months: MonthEntry[]
-}
+  year: number;
+  months: MonthEntry[];
+};
 
 export type PhotoManifest = {
-	years: YearEntry[]
-}
+  years: YearEntry[];
+};

@@ -1,0 +1,8 @@
+node_modules/
+.nitro/
+.output/
+.tanstack/
+coverage/
+src/routeTree.gen.ts
+src/data/photos-manifest.json
+public/photos/

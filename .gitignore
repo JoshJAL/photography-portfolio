@@ -18,3 +18,7 @@ src/data/photos-manifest.json
 
 # Visual companion
 .superpowers/
+
+# Future planning artifacts (existing tracked history remains tracked)
+docs/**/*plan*.md
+docs/**/*Plan*.md

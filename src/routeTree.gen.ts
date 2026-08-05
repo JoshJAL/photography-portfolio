@@ -9,15 +9,17 @@
 // Additionally, you should also exclude this file from your linter and/or formatter to prevent it from being checked or modified.
 
 import { Route as rootRouteImport } from './routes/__root'
-import { Route as ContactRouteImport } from './routes/contact'
-import { Route as AboutRouteImport } from './routes/about'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as AboutRouteImport } from './routes/about'
+import { Route as ContactRouteImport } from './routes/contact'
 import { Route as ArchiveIndexRouteImport } from './routes/archive/index'
+import { Route as ArchiveYearRouteImport } from './routes/archive/$year'
+import { Route as ArchiveYearIndexRouteImport } from './routes/archive/$year.index'
 import { Route as ArchiveYearMonthRouteImport } from './routes/archive/$year.$month'
 
-const ContactRoute = ContactRouteImport.update({
-  id: '/contact',
-  path: '/contact',
+const IndexRoute = IndexRouteImport.update({
+  id: '/',
+  path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AboutRoute = AboutRouteImport.update({
@@ -25,9 +27,9 @@ const AboutRoute = AboutRouteImport.update({
   path: '/about',
   getParentRoute: () => rootRouteImport,
 } as any)
-const IndexRoute = IndexRouteImport.update({
-  id: '/',
-  path: '/',
+const ContactRoute = ContactRouteImport.update({
+  id: '/contact',
+  path: '/contact',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ArchiveIndexRoute = ArchiveIndexRouteImport.update({
@@ -35,18 +37,30 @@ const ArchiveIndexRoute = ArchiveIndexRouteImport.update({
   path: '/archive/',
   getParentRoute: () => rootRouteImport,
 } as any)
-const ArchiveYearMonthRoute = ArchiveYearMonthRouteImport.update({
-  id: '/archive/$year/$month',
-  path: '/archive/$year/$month',
+const ArchiveYearRoute = ArchiveYearRouteImport.update({
+  id: '/archive/$year',
+  path: '/archive/$year',
   getParentRoute: () => rootRouteImport,
+} as any)
+const ArchiveYearIndexRoute = ArchiveYearIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => ArchiveYearRoute,
+} as any)
+const ArchiveYearMonthRoute = ArchiveYearMonthRouteImport.update({
+  id: '/$month',
+  path: '/$month',
+  getParentRoute: () => ArchiveYearRoute,
 } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/about': typeof AboutRoute
   '/contact': typeof ContactRoute
+  '/archive/$year': typeof ArchiveYearRouteWithChildren
   '/archive/': typeof ArchiveIndexRoute
   '/archive/$year/$month': typeof ArchiveYearMonthRoute
+  '/archive/$year/': typeof ArchiveYearIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -54,44 +68,62 @@ export interface FileRoutesByTo {
   '/contact': typeof ContactRoute
   '/archive': typeof ArchiveIndexRoute
   '/archive/$year/$month': typeof ArchiveYearMonthRoute
+  '/archive/$year': typeof ArchiveYearIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/about': typeof AboutRoute
   '/contact': typeof ContactRoute
+  '/archive/$year': typeof ArchiveYearRouteWithChildren
   '/archive/': typeof ArchiveIndexRoute
   '/archive/$year/$month': typeof ArchiveYearMonthRoute
+  '/archive/$year/': typeof ArchiveYearIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/about' | '/contact' | '/archive/' | '/archive/$year/$month'
+  fullPaths:
+    | '/'
+    | '/about'
+    | '/contact'
+    | '/archive/$year'
+    | '/archive/'
+    | '/archive/$year/$month'
+    | '/archive/$year/'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/about' | '/contact' | '/archive' | '/archive/$year/$month'
+  to:
+    | '/'
+    | '/about'
+    | '/contact'
+    | '/archive'
+    | '/archive/$year/$month'
+    | '/archive/$year'
   id:
     | '__root__'
     | '/'
     | '/about'
     | '/contact'
+    | '/archive/$year'
     | '/archive/'
     | '/archive/$year/$month'
+    | '/archive/$year/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AboutRoute: typeof AboutRoute
   ContactRoute: typeof ContactRoute
+  ArchiveYearRoute: typeof ArchiveYearRouteWithChildren
   ArchiveIndexRoute: typeof ArchiveIndexRoute
-  ArchiveYearMonthRoute: typeof ArchiveYearMonthRoute
 }
 
 declare module '@tanstack/react-router' {
   interface FileRoutesByPath {
-    '/contact': {
-      id: '/contact'
-      path: '/contact'
-      fullPath: '/contact'
-      preLoaderRoute: typeof ContactRouteImport
+    '/': {
+      id: '/'
+      path: '/'
+      fullPath: '/'
+      preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/about': {
@@ -101,11 +133,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AboutRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/': {
-      id: '/'
-      path: '/'
-      fullPath: '/'
-      preLoaderRoute: typeof IndexRouteImport
+    '/contact': {
+      id: '/contact'
+      path: '/contact'
+      fullPath: '/contact'
+      preLoaderRoute: typeof ContactRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/archive/': {
@@ -115,22 +147,50 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ArchiveIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/archive/$year': {
+      id: '/archive/$year'
+      path: '/archive/$year'
+      fullPath: '/archive/$year'
+      preLoaderRoute: typeof ArchiveYearRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/archive/$year/': {
+      id: '/archive/$year/'
+      path: '/'
+      fullPath: '/archive/$year/'
+      preLoaderRoute: typeof ArchiveYearIndexRouteImport
+      parentRoute: typeof ArchiveYearRoute
+    }
     '/archive/$year/$month': {
       id: '/archive/$year/$month'
-      path: '/archive/$year/$month'
+      path: '/$month'
       fullPath: '/archive/$year/$month'
       preLoaderRoute: typeof ArchiveYearMonthRouteImport
-      parentRoute: typeof rootRouteImport
+      parentRoute: typeof ArchiveYearRoute
     }
   }
 }
+
+interface ArchiveYearRouteChildren {
+  ArchiveYearMonthRoute: typeof ArchiveYearMonthRoute
+  ArchiveYearIndexRoute: typeof ArchiveYearIndexRoute
+}
+
+const ArchiveYearRouteChildren: ArchiveYearRouteChildren = {
+  ArchiveYearMonthRoute: ArchiveYearMonthRoute,
+  ArchiveYearIndexRoute: ArchiveYearIndexRoute,
+}
+
+const ArchiveYearRouteWithChildren = ArchiveYearRoute._addFileChildren(
+  ArchiveYearRouteChildren,
+)
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AboutRoute: AboutRoute,
   ContactRoute: ContactRoute,
+  ArchiveYearRoute: ArchiveYearRouteWithChildren,
   ArchiveIndexRoute: ArchiveIndexRoute,
-  ArchiveYearMonthRoute: ArchiveYearMonthRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

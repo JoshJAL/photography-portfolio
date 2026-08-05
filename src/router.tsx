@@ -1,20 +1,24 @@
-import { createRouter as createTanStackRouter } from '@tanstack/react-router'
-import { routeTree } from './routeTree.gen'
+import { routeTree } from './routeTree.gen';
+
+import { selectBrowserRouteTransitionTypes } from '@/utils/navigationTransitions';
+import { createRouter as createTanStackRouter } from '@tanstack/react-router';
 
 export function getRouter() {
   const router = createTanStackRouter({
-    routeTree,
-
-    scrollRestoration: true,
+    defaultViewTransition: {
+      types: selectBrowserRouteTransitionTypes
+    },
     defaultPreload: 'intent',
     defaultPreloadStaleTime: 0,
-  })
+    routeTree,
+    scrollRestoration: true
+  });
 
-  return router
+  return router;
 }
 
 declare module '@tanstack/react-router' {
   interface Register {
-    router: ReturnType<typeof getRouter>
+    router: ReturnType<typeof getRouter>;
   }
 }

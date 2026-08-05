@@ -1,41 +1,24 @@
-import { createServerFn } from '@tanstack/react-start'
-import { Resend } from 'resend'
+import { validateContactForm } from '@/utils/contactValidation';
+import { SITE_CONFIG } from '@/utils/siteConfig';
 
-const resend = new Resend(process.env.RESEND_API_KEY)
+import { Resend } from 'resend';
 
-type ContactFormData = {
-	name: string
-	email: string
-	message: string
-}
+import { createServerFn } from '@tanstack/react-start';
 
 export const sendContactEmail = createServerFn({ method: 'POST' })
-	.inputValidator((data: unknown): ContactFormData => {
-		const d = data as Record<string, unknown>
-		const name = String(d.name ?? '').trim()
-		const email = String(d.email ?? '').trim()
-		const message = String(d.message ?? '').trim()
+  .validator(validateContactForm)
+  .handler(async ({ data }) => {
+    const resend = new Resend(process.env.RESEND_API_KEY);
+    const { email, message, name } = data;
+    const { error } = await resend.emails.send({
+      from: process.env.CONTACT_FROM_EMAIL ?? 'Photography Portfolio <onboarding@resend.dev>',
+      replyTo: email,
+      subject: `Photography portfolio contact from ${name}`,
+      text: `Name: ${name}\nEmail: ${email}\n\n${message}`,
+      to: process.env.CONTACT_EMAIL ?? SITE_CONFIG.email
+    });
 
-		if (!name) throw new Error('Name is required')
-		if (!email || !email.includes('@')) throw new Error('Valid email is required')
-		if (!message) throw new Error('Message is required')
+    if (error) throw new Error('Failed to send email. Please try again.');
 
-		return { name, email, message }
-	})
-	.handler(async ({ data }) => {
-		const { name, email, message } = data
-
-		const { error } = await resend.emails.send({
-			from: 'Portfolio Contact <onboarding@resend.dev>',
-			to: process.env.CONTACT_EMAIL ?? 'hello@example.com',
-			replyTo: email,
-			subject: `Portfolio contact from ${name}`,
-			text: `Name: ${name}\nEmail: ${email}\n\n${message}`,
-		})
-
-		if (error) {
-			throw new Error('Failed to send email. Please try again.')
-		}
-
-		return { success: true }
-	})
+    return { success: true };
+  });

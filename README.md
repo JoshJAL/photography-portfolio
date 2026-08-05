@@ -1,193 +1,135 @@
-Welcome to your new TanStack Start app! 
+# Joshua Levine Photography
 
-# Getting Started
+A dark, image-first photography portfolio built with TanStack Start. The site
+organizes original photographs into a chronological monthly archive, generates
+responsive thumbnails at build time, supports deep-linked gallery lightboxes,
+and includes a Resend-backed contact form.
 
-To run this application:
+## Stack
+
+- TanStack Start and TanStack Router
+- React 19, Vite, and Nitro
+- TypeScript and Tailwind CSS v4
+- React Three Fiber and Three.js for the ambient bokeh field
+- Sharp for build-time WebP thumbnails
+- Resend for contact email
+- Vitest, Testing Library, ESLint, Prettier, and React Doctor
+- pnpm
+
+## Getting started
+
+Requires Node.js `>=22.22.2` and pnpm `11.16.0`.
 
 ```bash
 pnpm install
+cp .env.example .env
 pnpm dev
 ```
 
-# Building For Production
+The development server runs at `http://localhost:3000`. Photo thumbnail and
+manifest generation runs before development, production builds, tests, and type
+checks.
 
-To build this application for production:
+## Environment
+
+| Variable             | Required | Purpose                                                         |
+| -------------------- | -------- | --------------------------------------------------------------- |
+| `RESEND_API_KEY`     | Yes      | Resend API key used by the contact server function.             |
+| `CONTACT_EMAIL`      | Yes      | Destination address for contact submissions.                    |
+| `CONTACT_FROM_EMAIL` | No       | Verified sender; falls back to Resend's sandbox sender address. |
+
+Do not commit `.env` or live credentials. Automated tests validate the contact
+contract without making a Resend request.
+
+## Commands
 
 ```bash
-pnpm build
+pnpm dev           # Generate photo data and start Vite on port 3000
+pnpm build         # Generate photo data and build the production app
+pnpm preview       # Preview a production build
+pnpm format        # Format supported files
+pnpm format:check  # Verify formatting
+pnpm lint          # Run ESLint with zero warnings allowed
+pnpm typecheck     # Generate photo data and run strict TypeScript checks
+pnpm test          # Generate photo data and run the Vitest suite once
+pnpm check         # Format check, lint, typecheck, tests, and build
 ```
 
-## Testing
-
-This project uses [Vitest](https://vitest.dev/) for testing. You can run the tests with:
+For React-specific diagnostics:
 
 ```bash
-pnpm test
+pnpm dlx react-doctor@latest --verbose --scope changed
+pnpm dlx react-doctor@latest --verbose --scope full
 ```
 
-## Styling
+## Architecture
 
-This project uses [Tailwind CSS](https://tailwindcss.com/) for styling.
+```text
+public/photos/{year}/{month} originals
+    -> scripts/generate-manifest.mjs
+    -> generated WebP thumbnails + src/data/photos-manifest.json
+    -> home, archive, and month gallery routes
 
-### Removing Tailwind CSS
+src/router.tsx
+    -> generated TanStack route tree
+    -> persistent root document
+    -> ambient bokeh + fixed header + route content + footer
 
-If you prefer not to use Tailwind CSS:
-
-1. Remove the demo pages in `src/routes/demo/`
-2. Replace the Tailwind import in `src/styles.css` with your own styles
-3. Remove `tailwindcss()` from the plugins array in `vite.config.ts`
-4. Uninstall the packages: `pnpm add @tailwindcss/vite tailwindcss --dev`
-
-
-
-## Routing
-
-This project uses [TanStack Router](https://tanstack.com/router) with file-based routing. Routes are managed as files in `src/routes`.
-
-### Adding A Route
-
-To add a new route to your application just add a new file in the `./src/routes` directory.
-
-TanStack will automatically generate the content of the route file for you.
-
-Now that you have two routes you can use a `Link` component to navigate between them.
-
-### Adding Links
-
-To use SPA (Single Page Application) navigation you will need to import the `Link` component from `@tanstack/react-router`.
-
-```tsx
-import { Link } from "@tanstack/react-router";
+contact route
+    -> validated TanStack server function
+    -> Resend
 ```
 
-Then anywhere in your JSX you can use it like so:
+The route tree, thumbnail directories, and photo manifest are generated. They
+must not be edited by hand.
 
-```tsx
-<Link to="/about">About</Link>
+### Routes
+
+- `/` — introduction and latest photographs
+- `/archive` — year controls and monthly collections
+- `/archive/$year/$month?photo=<index>` — responsive gallery and optional
+  deep-linked lightbox
+- `/about` — photography statement
+- `/contact` — public links and contact form
+
+### Source layout
+
+```text
+src/
+├── components/
+│   ├── archive/       # Year and month archive controls
+│   ├── background/    # Static fallback and deterministic Three.js bokeh
+│   ├── footer/        # Persistent site footer
+│   ├── gallery/       # Latest strip, grid, photo tile, and dialog lightbox
+│   ├── header/        # Fixed desktop navigation and mobile menu
+│   └── ui/            # Shared glass, heading, button, and tilt primitives
+├── data/              # Generated photo manifest
+├── routes/            # Thin TanStack routes plus ignored -pages/ content
+├── server/            # Validated contact email function
+├── test/              # Shared browser/test setup
+├── types/             # Photo manifest contracts
+├── utils/             # Route tint, transition, and site configuration
+├── router.tsx         # Router construction
+└── styles.css         # Tailwind theme and global visual system
 ```
 
-This will create a link that will navigate to the `/about` route.
+## Adding photographs
 
-More information on the `Link` component can be found in the [Link documentation](https://tanstack.com/router/v1/docs/framework/react/api/router/linkComponent).
+1. Add original `.jpg`, `.jpeg`, `.png`, or `.webp` files to a lowercase month
+   directory such as `public/photos/2026/august/`.
+2. Run `pnpm dev` or `pnpm build`.
+3. The generator reads original dimensions, creates 400-pixel longest-edge WebP
+   thumbnails at 80% quality, removes orphaned thumbnails, and rewrites the
+   newest-first manifest.
 
-### Using A Layout
+Only original photographs are committed. `public/photos/**/thumbs/` and
+`src/data/photos-manifest.json` are ignored generated artifacts. Thumbnail
+freshness is filename-based: when replacing an original without renaming it,
+delete its existing thumbnail before regenerating.
 
-In the File Based Routing setup the layout is located in `src/routes/__root.tsx`. Anything you add to the root route will appear in all the routes. The route content will appear in the JSX where you render `{children}` in the `shellComponent`.
+## Deployment notes
 
-Here is an example layout that includes a header:
-
-```tsx
-import { HeadContent, Scripts, createRootRoute } from '@tanstack/react-router'
-
-export const Route = createRootRoute({
-  head: () => ({
-    meta: [
-      { charSet: 'utf-8' },
-      { name: 'viewport', content: 'width=device-width, initial-scale=1' },
-      { title: 'My App' },
-    ],
-  }),
-  shellComponent: ({ children }) => (
-    <html lang="en">
-      <head>
-        <HeadContent />
-      </head>
-      <body>
-        <header>
-          <nav>
-            <Link to="/">Home</Link>
-            <Link to="/about">About</Link>
-          </nav>
-        </header>
-        {children}
-        <Scripts />
-      </body>
-    </html>
-  ),
-})
-```
-
-More information on layouts can be found in the [Layouts documentation](https://tanstack.com/router/latest/docs/framework/react/guide/routing-concepts#layouts).
-
-## Server Functions
-
-TanStack Start provides server functions that allow you to write server-side code that seamlessly integrates with your client components.
-
-```tsx
-import { createServerFn } from '@tanstack/react-start'
-
-const getServerTime = createServerFn({
-  method: 'GET',
-}).handler(async () => {
-  return new Date().toISOString()
-})
-
-// Use in a component
-function MyComponent() {
-  const [time, setTime] = useState('')
-  
-  useEffect(() => {
-    getServerTime().then(setTime)
-  }, [])
-  
-  return <div>Server time: {time}</div>
-}
-```
-
-## API Routes
-
-You can create API routes by using the `server` property in your route definitions:
-
-```tsx
-import { createFileRoute } from '@tanstack/react-router'
-import { json } from '@tanstack/react-start'
-
-export const Route = createFileRoute('/api/hello')({
-  server: {
-    handlers: {
-      GET: () => json({ message: 'Hello, World!' }),
-    },
-  },
-})
-```
-
-## Data Fetching
-
-There are multiple ways to fetch data in your application. You can use TanStack Query to fetch data from a server. But you can also use the `loader` functionality built into TanStack Router to load the data for a route before it's rendered.
-
-For example:
-
-```tsx
-import { createFileRoute } from '@tanstack/react-router'
-
-export const Route = createFileRoute('/people')({
-  loader: async () => {
-    const response = await fetch('https://swapi.dev/api/people')
-    return response.json()
-  },
-  component: PeopleComponent,
-})
-
-function PeopleComponent() {
-  const data = Route.useLoaderData()
-  return (
-    <ul>
-      {data.results.map((person) => (
-        <li key={person.name}>{person.name}</li>
-      ))}
-    </ul>
-  )
-}
-```
-
-Loaders simplify your data fetching logic dramatically. Check out more information in the [Loader documentation](https://tanstack.com/router/latest/docs/framework/react/guide/data-loading#loader-parameters).
-
-# Demo files
-
-Files prefixed with `demo` can be safely deleted. They are there to provide a starting point for you to play around with the features you've installed.
-
-# Learn More
-
-You can learn more about all of the offerings from TanStack in the [TanStack documentation](https://tanstack.com).
-
-For TanStack Start specific documentation, visit [TanStack Start](https://tanstack.com/start).
+The photo archive is static and needs no database. The contact route requires a
+server runtime with the Resend variables above. `pnpm-workspace.yaml` explicitly
+allows the native build steps required by Sharp, esbuild, and Lightning CSS and
+enforces pnpm release-age and trust-policy checks.
