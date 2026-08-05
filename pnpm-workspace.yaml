@@ -1,0 +1,9 @@
+allowBuilds:
+  esbuild: true
+  lightningcss: true
+  sharp: true
+minimumReleaseAge: 10080
+trustPolicy: no-downgrade
+# Older ecosystem releases often predate consistent provenance; keep strict trust
+# comparison focused on packages published within the last year.
+trustPolicyIgnoreAfter: 525600
